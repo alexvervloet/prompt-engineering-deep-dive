@@ -4,7 +4,7 @@ openai>=3.0,<4
 python-dotenv>=1.0.0,<2
 
 # For PROVIDER=claude. Harmless to install even if you only use OpenAI.
-anthropic>=1.0,<2
+anthropic>=2.0,<3
 
 # Pretty tables/markdown in the hands_on/optimize.py capstone.
 rich>=13.0.0,<16
