@@ -26,10 +26,15 @@ What this module exposes:
 The provider differences this file absorbs for you:
   - Claude takes the system prompt as a separate `system=` argument, not a
     message with role "system"; we split it out for you.
-  - "Give me JSON" is `response_format` on OpenAI and an assistant *prefill* on
-    Claude; `chat(..., json=True)` does the right one.
-  - A strict JSON *schema* is `json_schema` on OpenAI and a forced *tool call* on
-    Claude; `structured()` does the right one.
+  - "Give me any JSON object" is `response_format={"type": "json_object"}` on
+    OpenAI, via `chat(..., json=True)`. Claude has no schema-free JSON mode (its
+    structured outputs require `additionalProperties: false` on every object), so
+    on Claude `json=True` raises and points you at `structured()`. This used to
+    be an assistant *prefill* of "{", which Haiku 5.5, Fable 5.2 and every
+    Sonnet/Opus since 4.6 reject.
+  - A strict JSON *schema* is `json_schema` on OpenAI and `output_config.format`
+    on Claude; `structured()` does the right one. (It used to be a forced tool
+    call on Claude, which Sonnet 5.5, Opus 5.5 and Fable reject.)
   - `stop` strings are `stop` on compatible OpenAI models and `stop_sequences`
     on Claude. Unsupported GPT-5/GPT-6 combinations fail loudly; nothing is dropped.
   - `reasoning_effort` uses OpenAI's Responses API or Claude adaptive thinking.
@@ -39,7 +44,6 @@ The provider differences this file absorbs for you:
     gpt-6-astra would 400 on it).
 """
 
-import json as _json
 import os
 import sys
 from functools import lru_cache
@@ -186,7 +190,8 @@ def chat(
 ) -> str:
     """Send a list of {"role", "content"} messages; return the assistant's text.
 
-    `json=True` asks the provider for a valid JSON object. `stop` ends generation
+    `json=True` asks OpenAI for a valid JSON object; Claude has no schema-free
+    JSON mode, so on Claude it raises and you use `structured()`. `stop` ends generation
     on models that support it. `reasoning_effort` deliberately selects a
     reasoning-capable request path; it is never simulated or silently ignored.
     """
@@ -244,13 +249,12 @@ def chat(
         if stop:
             params["stop_sequences"] = stop
         if json:
-            if reasoning_effort is not None:
-                raise ValueError(
-                    "Claude reasoning_effort cannot be combined with the JSON "
-                    "assistant-prefill path; use structured() instead."
-                )
-            # Prefill an opening brace so the model must continue a JSON object.
-            convo = convo + [{"role": "assistant", "content": "{"}]
+            raise ValueError(
+                "Claude has no schema-free JSON mode: its structured outputs need "
+                "a schema with additionalProperties: false. Use structured() with "
+                "a schema. (The old trick, prefilling '{', is rejected by Haiku 5.5, "
+                "Fable 5.2 and Sonnet/Opus 4.6 and later.)"
+            )
         if reasoning_effort is not None:
             if selected_model == "claude-haiku-4-5":
                 raise ValueError(
@@ -270,8 +274,7 @@ def chat(
             messages=convo,  # type: ignore[arg-type]
             **params,
         )
-        text = "".join(b.text for b in resp.content if b.type == "text")
-        return ("{" + text) if json else text
+        return "".join(b.text for b in resp.content if b.type == "text")
 
     raise ValueError(f"Unknown PROVIDER={p!r} (expected 'openai' or 'claude').")
 
@@ -339,9 +342,10 @@ def structured(
     """Force the reply to match a JSON Schema; return it as a JSON string.
 
     This is the strongest "give me exactly these fields" guarantee each provider
-    offers: OpenAI's strict `json_schema`, and Claude's forced tool call (the
-    tool's input schema *is* your schema). Both hand back a JSON string you can
-    `json.loads` with confidence.
+    offers: OpenAI's strict `json_schema`, and Claude's `output_config.format`.
+    Both hand back a JSON string you can `json.loads` with confidence. On Claude
+    this works on Haiku 4.5 and 5.5, Sonnet and Opus 5.5, and Fable alike, which
+    the forced tool call it replaced did not.
     """
     ensure_ready()
     p = provider_name()
@@ -376,19 +380,9 @@ def structured(
         resp = _anthropic_client().messages.create(  # type: ignore[call-overload]
             model=model or chat_model(),
             messages=convo,  # type: ignore[arg-type]
-            tools=[
-                {
-                    "name": name,
-                    "description": f"Return the {name} as structured data.",
-                    "input_schema": schema,
-                }
-            ],
-            tool_choice={"type": "tool", "name": name},
+            output_config={"format": {"type": "json_schema", "schema": schema}},
             **params,
         )
-        for block in resp.content:
-            if block.type == "tool_use":
-                return _json.dumps(block.input)
-        return ""
+        return "".join(b.text for b in resp.content if b.type == "text")
 
     raise ValueError(f"Unknown PROVIDER={p!r} (expected 'openai' or 'claude').")
