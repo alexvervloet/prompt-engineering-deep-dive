@@ -89,10 +89,12 @@ types*? Why still wrap `json.loads` in try/except?
 
 <details><summary>▸ Answer</summary>
 
-`json=True` forces valid JSON syntax (response_format on OpenAI, an assistant
-prefill on Claude); `structured()` forces the schema (strict `json_schema` on
-OpenAI, a forced tool call on Claude). You still parse defensively because a local
-model, or any future change, can surprise you; never trust bytes blindly.
+`json=True` forces valid JSON syntax on OpenAI (`response_format`). Claude has no
+such mode: its structured outputs need a schema, so on Claude the lesson skips
+level 2. (It used to fake it with an assistant prefill of `{`, which current Claude
+models reject.) `structured()` forces the schema on both (strict `json_schema` on
+OpenAI, `output_config.format` on Claude). You still parse defensively because a
+local model, or any future change, can surprise you; never trust bytes blindly.
 </details>
 
 ### 07: Delimiters & grounding
@@ -222,7 +224,7 @@ promise the business can't keep.
 </details>
 
 **Predict (extraction `02`, classification `06`).** Both force JSON with
-`json=True` and a closed schema/label set. What does the `null`/`other` escape
+`structured()` and a closed schema/label set. What does the `null`/`other` escape
 hatch buy you that "just guess" doesn't?
 
 <details><summary>▸ Answer</summary>

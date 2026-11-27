@@ -88,7 +88,7 @@ secrun python fundamentals/01_zero_shot.py
 | [03_chain_of_thought.py](fundamentals/03_chain_of_thought.py) | Chain-of-thought | Let the model reason step by step before answering. |
 | [04_role_prompting.py](fundamentals/04_role_prompting.py) | Role / persona | Assign expertise + audience to steer tone & depth. |
 | [05_system_prompts.py](fundamentals/05_system_prompts.py) | System prompts | Set durable behavior, meaning role, rules, format, and fallback. |
-| [06_structured_output.py](fundamentals/06_structured_output.py) | Structured output | Force machine-readable JSON (`json=True` / a schema). |
+| [06_structured_output.py](fundamentals/06_structured_output.py) | Structured output | Force machine-readable JSON (`json=True` on OpenAI / a schema on both). |
 | [07_delimiters_and_context.py](fundamentals/07_delimiters_and_context.py) | Delimiters and grounding | Separate instructions from data, and answer only from context. |
 | [08_prompt_chaining.py](fundamentals/08_prompt_chaining.py) | Prompt chaining | Break the task into a pipeline: generate, critique, revise. |
 | [09_self_consistency.py](fundamentals/09_self_consistency.py) | Self-consistency | Sample N times and majority-vote for accuracy. |
@@ -112,7 +112,7 @@ secrun python examples/03_code_review.py
 | File | Use case | Techniques combined |
 |------|----------|---------------------|
 | [01_customer_support_reply.py](examples/01_customer_support_reply.py) | Support email responder | system prompt · policy constraints · tone · fallback |
-| [02_data_extraction.py](examples/02_data_extraction.py) | Unstructured text → typed JSON | schema · normalization · null policy · `json=True` |
+| [02_data_extraction.py](examples/02_data_extraction.py) | Unstructured text → typed JSON | schema · normalization · null policy · `structured()` |
 | [03_code_review.py](examples/03_code_review.py) | Security-aware code review | persona · rubric · severity · fixed format |
 | [04_summarization.py](examples/04_summarization.py) | Audience-targeted TL;DR | audience · length limits · focus · grounding |
 | [05_text_to_sql.py](examples/05_text_to_sql.py) | Natural language → SQL | schema grounding · dialect · few-shot · what a prompt can't enforce |
@@ -254,7 +254,7 @@ Run `secrun python check_setup.py` first. It catches most problems. Then, by sym
 | `PROVIDER=... needs ... in the environment` | Set `PROVIDER` in `.env`, then load the key from your keychain by running under `secrun`. See [SECRETS.md](../docs/SECRETS.md). |
 | `ModuleNotFoundError` (openai / anthropic / rich) | Dependencies aren't installed or the venv isn't active. `source .venv/bin/activate` then `pip install -r requirements.txt`. |
 | `AuthenticationError` / 401 | The key is present but wrong; check it matches the `PROVIDER` you set. |
-| A JSON lesson prints prose instead of JSON | A weaker model, often a local one, ignored the format. `json=True` and `structured()` help, and the lessons also parse defensively. |
+| A JSON lesson prints prose instead of JSON | A weaker model, often a local one, ignored the format. `structured()` (and `json=True` on OpenAI) help, and the lessons also parse defensively. |
 | Running against a local model and it's flaky on JSON or ReAct | Small models follow strict formats less reliably, so try a more capable one such as qwen2.5 or llama3.1, or the hosted stack. |
 | `SyntaxError` or odd type errors on startup | You're likely on Python 3.10 or older. This repo needs 3.11+, and `check_setup.py` confirms your version. |
 
