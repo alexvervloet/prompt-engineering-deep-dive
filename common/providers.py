@@ -134,10 +134,11 @@ def _split_system(messages: list[dict]) -> tuple[str, list[dict]]:
 def _openai_accepts_reasoning_none(model: str) -> bool:
     """Can this model switch reasoning off with reasoning_effort="none"?
 
-    Probed live on 2026-10-03. Yes: every gpt-5.x id and gpt-6-luna/-sol. No:
-    gpt-5-nano (it predates "none"), gpt-6-astra, gpt-6.1-sol, and the gpt-4o
-    line, which rejects the parameter outright."""
-    return model.startswith("gpt-5.") or model in ("gpt-6-luna", "gpt-6-sol")
+    Probed live on 2026-10-03 and 2026-11-26. Yes: every gpt-5.x id,
+    gpt-6-luna/-sol, and gpt-6.1-terra. No: gpt-5-nano (it predates "none"),
+    gpt-6-astra, gpt-6.1-sol, gpt-6.2-sol/-astra, and the gpt-4o line, which
+    rejects the parameter outright."""
+    return model.startswith("gpt-5.") or model in ("gpt-6-luna", "gpt-6-sol", "gpt-6.1-terra")
 
 
 def _openai_reasoning_off(model: str) -> dict:
