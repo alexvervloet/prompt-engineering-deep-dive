@@ -19,7 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common import chat, header, rule
+from common import chat, header, rule, structured
 
 JOB_POST = """\
 We're hiring a Senior Backend Engineer (Remote, EU timezones). Comp: 80-95k EUR
@@ -67,17 +67,45 @@ Job posting:
 """
 
 
+# The same contract as a JSON Schema, so the API enforces the keys and types
+# instead of trusting the prompt. Nullable fields are a list of types.
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        # An enum that may also be null is anyOf: Claude rejects an enum on a
+        # list of types ("Enum value 'junior' does not match declared type").
+        "seniority": {"anyOf": [
+            {"type": "string", "enum": ["junior", "mid", "senior", "lead"]},
+            {"type": "null"},
+        ]},
+        "remote": {"type": "boolean"},
+        "location_note": {"type": ["string", "null"]},
+        "salary_min": {"type": ["integer", "null"]},
+        "salary_max": {"type": ["integer", "null"]},
+        "currency": {"type": ["string", "null"]},
+        "skills": {"type": "array", "items": {"type": "string"}},
+        "min_years_exp": {"type": ["integer", "null"]},
+        "apply_by": {"type": ["string", "null"]},
+        "contact_email": {"type": ["string", "null"]},
+    },
+    "required": [
+        "title", "seniority", "remote", "location_note", "salary_min", "salary_max",
+        "currency", "skills", "min_years_exp", "apply_by", "contact_email",
+    ],
+    "additionalProperties": False,
+}
+
+
 def optimized() -> str:
-    return chat(
+    return structured(
         [
-            {
-                "role": "system",
-                "content": "You are a precise extraction engine. Output only valid JSON.",
-            },
+            {"role": "system", "content": "You are a precise extraction engine."},
             {"role": "user", "content": OPTIMIZED_PROMPT},
         ],
+        SCHEMA,
+        name="job_posting",
         temperature=0,
-        json=True,
     )
 
 
@@ -110,5 +138,5 @@ if __name__ == "__main__":
         "  - Typed fields (int salary, bool remote) are query-ready, not prose.\n"
         "  - Explicit null policy distinguishes 'absent' from 'guessed'.\n"
         "  - Normalization rules make '80-95k' a structured range every time.\n"
-        "  - json=True + try/except = robust, machine-readable pipeline."
+        "  - A schema the API enforces + try/except = robust, machine-readable pipeline."
     )

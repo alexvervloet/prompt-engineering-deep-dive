@@ -19,7 +19,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common import chat, header, rule
+from common import chat, header, rule, structured
 
 TICKETS = [
     "I was charged twice for my subscription this month, please refund one.",
@@ -72,20 +72,35 @@ Examples:
   Ticket: "do you offer the platinum tier??" -> {"label": "other", "confidence": 0.5}"""
 
 
+# The label set as an enum in the schema: the API refuses any other label.
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "label": {"type": "string", "enum": LABELS},
+        "confidence": {"type": "number"},
+    },
+    "required": ["label", "confidence"],
+    "additionalProperties": False,
+}
+
+
 def optimized(ticket: str) -> dict:
-    raw = chat(
+    raw = structured(
         [
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": f"Ticket: {ticket}"},
         ],
+        SCHEMA,
+        name="ticket_label",
         temperature=0,
-        json=True,
     )
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
         return {"label": "other", "confidence": 0.0}
-    # Defensive: reject any label outside the closed set.
+    # Defensive: reject any label outside the closed set. The schema's enum
+    # already enforces it on both providers; keep the check anyway, because a
+    # local or older model may not honor schemas.
     if data.get("label") not in LABELS:
         data["label"] = "other"
     return data
@@ -117,6 +132,6 @@ if __name__ == "__main__":
         "  - A CLOSED label set + definitions stops invented/inconsistent categories.\n"
         "  - An 'other' escape hatch + confidence score route the unsure cases to a\n"
         "    human instead of silently mislabeling them.\n"
-        "  - json=True + a label whitelist make the output safe to branch on in code.\n"
+        "  - A schema enum + a label whitelist make the output safe to branch on in code.\n"
         "  - Few-shot edge cases pin down the tricky boundaries (complaint vs bug)."
     )
