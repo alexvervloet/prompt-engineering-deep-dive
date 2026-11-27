@@ -7,17 +7,21 @@ and brittle to parse.
 
 Three escalating levels of reliability:
   1. ASK for JSON in the prompt          (works, but can leak prose/markdown).
-  2. json=True  (forces valid JSON syntax: response_format on OpenAI, an
-                 assistant prefill on Claude; `common.chat` picks the right one).
+  2. json=True  (forces valid JSON syntax, any shape: response_format on
+                 OpenAI. Claude has NO equivalent: its structured outputs need a
+                 schema, so on Claude this level doesn't exist and the lesson
+                 says so. It used to be faked with an assistant prefill of "{",
+                 which current Claude models reject.)
   3. JSON SCHEMA / structured outputs     (forces your exact fields & types:
-                 OpenAI's strict `json_schema`, or Claude's forced tool call;
-                 `common.structured` picks the right one).
+                 OpenAI's strict `json_schema`, or Claude's
+                 `output_config.format`; `common.structured` picks the right one).
 
 KEY IDEAS
   - Describe each field and its type; give an example object.
   - Set temperature low (0) for deterministic, parseable output.
   - ALWAYS wrap json.loads in try/except; never trust the bytes blindly.
-  - Level 2 is the portable workhorse; level 3 is the strongest guarantee.
+  - Level 3 is the strongest guarantee, and now the only portable one: it's
+    the level both providers support.
 
 Run:  secrun python fundamentals/06_structured_output.py
 """
@@ -30,7 +34,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common import chat, header, rule, structured
+from common import chat, header, provider_name, rule, structured
 
 EMAIL = (
     "Hi, this is Dana Lopez. We'd like 250 units of the X200 sensor shipped to "
@@ -106,27 +110,35 @@ if __name__ == "__main__":
 
     rule()
     print("\n[json=True, forced JSON object] ->")
-    raw = ask_for_json()
-    print(raw)
-
-    # Demonstrate that the output is actually usable as data.
-    try:
-        data = json.loads(raw)
+    if provider_name() == "claude":
         print(
-            f"\nParsed OK. quantity={data.get('quantity')} "
-            f"deadline={data.get('deadline')} budget={data.get('budget_eur')}"
+            "Skipped on Claude: there is no schema-free JSON mode. Claude's\n"
+            "structured outputs need a schema with additionalProperties: false,\n"
+            "so the only way to force JSON is level 3, below. Run with\n"
+            "PROVIDER=openai to see level 2."
         )
-    except json.JSONDecodeError as e:
-        print("Failed to parse JSON:", e)
+    else:
+        raw = ask_for_json()
+        print(raw)
+
+        # Demonstrate that the output is actually usable as data.
+        try:
+            data = json.loads(raw)
+            print(
+                f"\nParsed OK. quantity={data.get('quantity')} "
+                f"deadline={data.get('deadline')} budget={data.get('budget_eur')}"
+            )
+        except json.JSONDecodeError as e:
+            print("Failed to parse JSON:", e)
 
     rule()
-    print("\n[schema-enforced output] (strict json_schema / forced tool call) ->")
+    print("\n[schema-enforced output] (strict json_schema / output_config.format) ->")
     try:
         print(with_json_schema())
     except Exception as e:  # noqa: BLE001 - educational fallback
         print(
             f"Schema enforcement unsupported by this endpoint ({type(e).__name__}). "
-            "Fall back to json=True."
+            "Fall back to json=True on OpenAI, or a prompt plus a defensive parse."
         )
 
     rule()
