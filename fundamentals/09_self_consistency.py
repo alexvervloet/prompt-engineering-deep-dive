@@ -7,7 +7,8 @@ at a non-zero temperature, then takes a MAJORITY VOTE over the final answers.
 The most common answer is usually the right one.
 
 KEY IDEAS
-  - Requires temperature > 0 so the samples actually differ.
+  - Requires temperature > 0 so the samples actually differ. Claude no longer
+    takes temperature, but its default sampling already varies run to run.
   - Parse out the final answer from each sample, then vote.
   - Costs N x the tokens -> use it where correctness matters (math, extraction
     of a single fact, classification near a decision boundary).

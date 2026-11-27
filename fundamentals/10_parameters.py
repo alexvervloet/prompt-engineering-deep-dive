@@ -21,16 +21,18 @@ RULES OF THUMB
   - Always set max_tokens in production to bound cost & latency.
 
 PROVIDER NOTE
-  - temperature range is 0-2 on OpenAI but 0-1 on Claude; `common.chat` clamps
-    for you, so the calls below behave on either stack.
+  - temperature is OpenAI's (and local models') knob, range 0-2. Claude used to
+    take 0-1, but since API version 2026-10-21 (anthropic 2.0's default) it
+    rejects temperature, top_p and top_k on every model. `common.chat` doesn't
+    send them to Claude, so on PROVIDER=claude both runs below use the default
+    sampling and the file says so. On Claude, consistency comes from the prompt.
   - Reasoning models only take temperature/top_p with reasoning switched off.
     The repo's default, gpt-6-luna, reasons unless told not to, so the provider
     wrapper sends reasoning_effort="none" and the knobs work. If MODEL points at
     a model that can't switch reasoning off (gpt-6-astra, gpt-6.1-sol), the
     wrapper raises a clear error instead of dropping the knob.
   - `seed` is an OpenAI feature (reproducible sampling); Claude has no seed. The
-    runnable calls here use only temperature + max_tokens, so they work on both
-    default stacks.
+    runnable calls here use only temperature + max_tokens.
 
 Run:  secrun python fundamentals/10_parameters.py
 """
@@ -41,7 +43,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from common import chat, header, rule
+from common import chat, header, provider_name, rule
 
 PROMPT = "Give me a name for a cozy neighborhood coffee shop. Reply with just the name."
 
@@ -59,14 +61,22 @@ def sample_at(temperature: float, n: int = 3) -> list[str]:
 
 if __name__ == "__main__":
     header("DECODING PARAMETERS")
+    if provider_name() == "claude":
+        print(
+            "\nNote: Claude rejects temperature since API version 2026-10-21, so it\n"
+            "isn't sent. Both runs below use Claude's default sampling. Run with\n"
+            "PROVIDER=openai to see the knob change the output."
+        )
 
     rule()
-    print("\ntemperature = 0  (deterministic -> expect repeats):")
+    on_claude = provider_name() == "claude"
+    unsent = "  [not sent on Claude: default sampling]" if on_claude else ""
+    print(f"\ntemperature = 0  (deterministic -> expect repeats):{unsent}")
     for name in sample_at(0.0):
         print("  -", name)
 
     rule()
-    print("\ntemperature = 1.0  (diverse -> expect variety):")
+    print(f"\ntemperature = 1.0  (diverse -> expect variety):{unsent}")
     for name in sample_at(1.0):
         print("  -", name)
 
